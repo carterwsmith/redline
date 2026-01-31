@@ -258,10 +258,12 @@ export default function PlayCanvas({
 			ctx.lineTo(width, y);
 			ctx.stroke();
 
+			// When flipped, invert the sign for the label so markers above LOS are always positive
+			const displayOffset = shouldFlip ? yardOffset : -yardOffset;
 			ctx.fillStyle = '#6b7280';
 			ctx.font = `12px ${customFontFamily}`;
 			ctx.textAlign = 'left';
-			ctx.fillText((yardOffset > 0 ? '+' : '') + yardOffset.toString(), 5, y - 5);
+			ctx.fillText((displayOffset > 0 ? '+' : '') + displayOffset.toString(), 5, y - 5);
 		}
 
 		for (const [nflId, pos] of playerPositions.entries()) {
