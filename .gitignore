@@ -1,0 +1,7 @@
+.DS_Store
+.venv/
+__pycache__/
+
+# Raw data
+data/injuries/
+data/tracking/
