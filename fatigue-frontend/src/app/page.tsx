@@ -47,6 +47,7 @@ export default function Home() {
 	const [playerRiskScores, setPlayerRiskScores] = useState<Map<string, number>>(new Map());
 	const [playerPercentiles, setPlayerPercentiles] = useState<Map<string, number>>(new Map());
 	const [nflIdToHeadshot, setNflIdToHeadshot] = useState<Map<number, string>>(new Map());
+	const [headshotsLoaded, setHeadshotsLoaded] = useState(false);
 
 	useEffect(() => {
 		async function loadGameData() {
@@ -153,6 +154,7 @@ export default function Home() {
 		if (!currentPlay || gameData.length === 0) {
 			setPlayerRiskScores(new Map());
 			setPlayerPercentiles(new Map());
+			setHeadshotsLoaded(false);
 			return;
 		}
 
@@ -210,6 +212,39 @@ export default function Home() {
 
 		setPlayerRiskScores(newRiskScores);
 
+		async function preloadHeadshots() {
+			setHeadshotsLoaded(false);
+			const headshotUrls: string[] = [];
+			for (const playerName of newRiskScores.keys()) {
+				const nflId = playerNameToNflId.get(playerName);
+				if (nflId !== undefined) {
+					const headshotUrl = nflIdToHeadshot.get(nflId);
+					if (headshotUrl) {
+						headshotUrls.push(headshotUrl);
+					}
+				}
+			}
+
+			if (headshotUrls.length === 0) {
+				setHeadshotsLoaded(true);
+				return;
+			}
+
+			const loadPromises = headshotUrls.map((url) => {
+				return new Promise<void>((resolve) => {
+					const img = new Image();
+					img.onload = () => resolve();
+					img.onerror = () => resolve();
+					img.src = url;
+				});
+			});
+
+			await Promise.all(loadPromises);
+			setHeadshotsLoaded(true);
+		}
+
+		preloadHeadshots();
+
 		async function calculatePercentiles() {
 			const newPercentiles = new Map<string, number>();
 			for (const [playerName, riskScore] of newRiskScores.entries()) {
@@ -266,10 +301,11 @@ export default function Home() {
 						)}
 						<div className="flex flex-col gap-4">
 							<h2 className="text-xl font-semibold">Players on Current Play ({playerRiskScores.size})</h2>
-							<div className="flex flex-col gap-2">
-								{Array.from(playerRiskScores.entries())
-									.sort(([, scoreA], [, scoreB]) => scoreB - scoreA)
-									.map(([name, riskScore], index) => {
+							{headshotsLoaded && (
+								<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+									{Array.from(playerRiskScores.entries())
+										.sort(([, scoreA], [, scoreB]) => scoreB - scoreA)
+										.map(([name, riskScore], index) => {
 										const percentile = playerPercentiles.get(name);
 										const nflId = playerNameToNflId.get(name);
 										const headshotUrl = nflId !== undefined ? nflIdToHeadshot.get(nflId) : undefined;
@@ -287,7 +323,8 @@ export default function Home() {
 											/>
 										);
 									})}
-							</div>
+								</div>
+							)}
 						</div>
 					</>
 				)}
