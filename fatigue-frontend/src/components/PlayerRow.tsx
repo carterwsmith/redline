@@ -1,3 +1,5 @@
+import { ArrowUp, ArrowDown, Minus } from 'lucide-react';
+
 interface PlayerRowComponentProps {
 	name: string;
 	riskScore: number;
@@ -5,6 +7,18 @@ interface PlayerRowComponentProps {
 	position?: string;
 	headshotUrl?: string;
 	index: number;
+	riskChange?: 'up' | 'down' | 'same' | 'first';
+}
+
+function getRiskColor(percentile: number | undefined): string {
+	if (percentile === undefined) {
+		return 'rgb(255, 255, 255)';
+	}
+	const normalizedPercentile = Math.max(0, Math.min(100, percentile)) / 100;
+	const r = 255;
+	const g = Math.round(255 * (1 - normalizedPercentile));
+	const b = Math.round(255 * (1 - normalizedPercentile));
+	return `rgb(${r}, ${g}, ${b})`;
 }
 
 export default function PlayerRowComponent({
@@ -14,10 +28,12 @@ export default function PlayerRowComponent({
 	position,
 	headshotUrl,
 	index,
+	riskChange,
 }: PlayerRowComponentProps) {
 	const nameParts = name.trim().split(/\s+/);
 	const firstName = nameParts.slice(0, -1).join(' ');
 	const lastName = nameParts[nameParts.length - 1] || '';
+	const riskColor = getRiskColor(percentile);
 
 	return (
 		<div
@@ -46,7 +62,16 @@ export default function PlayerRowComponent({
 				</div>
 			</div>
 			<div className="flex flex-col items-end justify-end h-full px-3 pb-2 w-24 flex-shrink-0">
-				<span className="text-3xl font-bold">{riskScore.toFixed(1)}</span>
+				<div className="flex flex-col items-end">
+					{(riskChange === 'up' || riskChange === 'down' || riskChange === 'same') && (
+						<div className="mb-1">
+							{riskChange === 'up' && <ArrowUp className="h-4 w-4 text-green-600" />}
+							{riskChange === 'down' && <ArrowDown className="h-4 w-4 text-red-600" />}
+							{riskChange === 'same' && <Minus className="h-4 w-4 text-yellow-600" />}
+						</div>
+					)}
+					<span className="text-3xl font-bold" style={{ color: riskColor }}>{riskScore.toFixed(1)}</span>
+				</div>
 				{percentile !== undefined && position && (
 					<span className="text-xs text-gray-600">{percentile}% for {position}</span>
 				)}

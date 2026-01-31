@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { loadTrackingWithPbp, loadPlayers, type TrackingWithPbpRow, type InjuryRow, type PlayerRow } from '@/lib/parquet';
 import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
 import { calculateOverallRiskScore } from '@/lib/metrics';
@@ -48,6 +49,8 @@ export default function Home() {
 	const [playerPercentiles, setPlayerPercentiles] = useState<Map<string, number>>(new Map());
 	const [nflIdToHeadshot, setNflIdToHeadshot] = useState<Map<number, string>>(new Map());
 	const [headshotsLoaded, setHeadshotsLoaded] = useState(false);
+	const [previousRiskScores, setPreviousRiskScores] = useState<Map<string, number>>(new Map());
+	const [riskScoreChanges, setRiskScoreChanges] = useState<Map<string, 'up' | 'down' | 'same' | 'first'>>(new Map());
 
 	useEffect(() => {
 		async function loadGameData() {
@@ -210,6 +213,22 @@ export default function Home() {
 			}
 		}
 
+		const changes = new Map<string, 'up' | 'down' | 'same' | 'first'>();
+		for (const [playerName, currentScore] of newRiskScores.entries()) {
+			const previousScore = previousRiskScores.get(playerName);
+			if (previousScore === undefined) {
+				changes.set(playerName, 'first');
+			} else if (currentScore > previousScore) {
+				changes.set(playerName, 'up');
+			} else if (currentScore < previousScore) {
+				changes.set(playerName, 'down');
+			} else {
+				changes.set(playerName, 'same');
+			}
+		}
+
+		setRiskScoreChanges(changes);
+		setPreviousRiskScores(new Map(newRiskScores));
 		setPlayerRiskScores(newRiskScores);
 
 		async function preloadHeadshots() {
@@ -265,42 +284,41 @@ export default function Home() {
 	return (
 		<div className="font-sans min-h-screen p-8 pb-20 sm:p-20">
 			<main className="flex flex-col gap-8">
-				<h1 className="text-2xl font-bold">Game View</h1>
+				{/* <h1 className="text-2xl font-bold">Game View</h1> */}
 				{error && <div className="text-red-600">Error: {error}</div>}
 				{loading && <div>Loading player data...</div>}
 				{!loading && !error && (
 					<>
 						{plays.length > 0 && (
 							<div className="flex flex-col gap-4">
-								<h2 className="text-xl font-semibold">Play Navigation</h2>
-								<div className="flex items-center gap-4">
+								<div className="flex items-center justify-center gap-4 h-24">
 									<button
 										onClick={handlePreviousPlay}
 										disabled={currentPlayIndex === 0}
-										className="text-black px-4 py-2 bg-gray-200 rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
+										className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 transition-colors"
 										aria-label="Previous play"
 									>
-										←
+										<ChevronLeft className="h-6 w-6 text-black" />
 									</button>
-									<div className="flex-1 p-4 bg-gray-50 rounded">
+									<div className="w-[80%] p-4 bg-gray-50 rounded h-full flex flex-col justify-center">
 										<div className="text-sm text-gray-600 mb-1">
 											Play {currentPlayIndex + 1} of {plays.length}
 										</div>
-										<div className="text-base text-black">{currentPlay?.desc || 'No description available'}</div>
+										<div className="text-base text-black truncate">{currentPlay?.desc || 'No description available'}</div>
 									</div>
 									<button
 										onClick={handleNextPlay}
 										disabled={currentPlayIndex === plays.length - 1}
-										className="text-black px-4 py-2 bg-gray-200 rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300"
+										className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 transition-colors"
 										aria-label="Next play"
 									>
-										→
+										<ChevronRight className="h-6 w-6 text-black" />
 									</button>
 								</div>
 							</div>
 						)}
 						<div className="flex flex-col gap-4">
-							<h2 className="text-xl font-semibold">Players on Current Play ({playerRiskScores.size})</h2>
+							<h2 className="text-xl font-semibold">Players involved ({playerRiskScores.size})</h2>
 							{headshotsLoaded && (
 								<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
 									{Array.from(playerRiskScores.entries())
@@ -311,6 +329,7 @@ export default function Home() {
 										const headshotUrl = nflId !== undefined ? nflIdToHeadshot.get(nflId) : undefined;
 										const position = playerNameToPosition.get(name);
 										const playId = typeof currentPlay?.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay?.play_id;
+										const riskChange = riskScoreChanges.get(name);
 										return (
 											<PlayerRowComponent
 												key={`${playId}-${name}`}
@@ -320,6 +339,7 @@ export default function Home() {
 												position={position}
 												headshotUrl={headshotUrl}
 												index={index}
+												riskChange={riskChange}
 											/>
 										);
 									})}
