@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Activity } from 'lucide-react';
 import { loadTrackingWithPbp, loadPlayers, type TrackingWithPbpRow, type InjuryRow, type PlayerRow } from '@/lib/parquet';
 import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
 import { calculateOverallRiskScore, calculateRiskFactors, type RiskFactors } from '@/lib/metrics';
@@ -321,10 +321,15 @@ export default function Home() {
 				{/* <h1 className="text-2xl font-bold">Game View</h1> */}
 				{error && <div className="text-red-600">Error: {error}</div>}
 				{loading && <div>Loading player data...</div>}
-				{!loading && !error && (
+					{!loading && !error && (
 					<>
 						{plays.length > 0 && (
 							<div className="flex flex-col gap-4">
+								<div className="flex items-center gap-2 mb-2 -mt-8">
+									<Activity className="h-6 w-6" />
+									<h1 className="text-2xl font-bold">REDLINE</h1>
+									<p className="text-sm text-gray-600 ml-2">Athlete intelligence</p>
+								</div>
 								<div className="flex items-center justify-center gap-4 h-24">
 									<button
 										onClick={handlePreviousPlay}
