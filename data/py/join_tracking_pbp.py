@@ -35,15 +35,9 @@ def main():
     )
     
     if "old_game_id" not in joined_df.columns:
-        print("old_game_id not found after join, adding it from pbp lookup...")
-        pbp_old_game_id_lookup = pbp_df.select(["old_game_id", "play_id"]).unique()
-        joined_df = joined_df.join(
-            pbp_old_game_id_lookup,
-            on="play_id",
-            how="left"
-        )
+        print("old_game_id not found after join, using game_id as old_game_id...")
         joined_df = joined_df.with_columns(
-            pl.coalesce([pl.col("old_game_id"), pl.col("game_id")]).alias("old_game_id")
+            pl.col("game_id").alias("old_game_id")
         )
     else:
         print("old_game_id preserved in join")

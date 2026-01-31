@@ -8,6 +8,7 @@ import { calculateOverallRiskScore, calculateRiskFactors, type RiskFactors } fro
 import { getRiskScorePercentile } from '@/lib/risk-percentiles-client';
 import PlayerRowComponent from '@/components/PlayerRow';
 import PlayerModal from '@/components/PlayerModal';
+import PlayCanvas from '@/components/PlayCanvas';
 
 const GAME_FILE = '/game_2024010710.parquet';
 const PLAYERS_FILE = '/players.parquet';
@@ -54,6 +55,7 @@ export default function Home() {
 	const [riskScoreChanges, setRiskScoreChanges] = useState<Map<string, 'up' | 'down' | 'same' | 'first'>>(new Map());
 	const [selectedPlayerName, setSelectedPlayerName] = useState<string | null>(null);
 	const [selectedPlayerRiskFactors, setSelectedPlayerRiskFactors] = useState<RiskFactors | null>(null);
+	const [hoveredPlayerName, setHoveredPlayerName] = useState<string | null>(null);
 
 	useEffect(() => {
 		async function loadGameData() {
@@ -347,6 +349,23 @@ export default function Home() {
 										<ChevronRight className="h-6 w-6 text-black" />
 									</button>
 								</div>
+								{currentPlay && (
+									<div className="flex justify-center">
+										<PlayCanvas
+											playFrames={(() => {
+												const currentPlayId = typeof currentPlay.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay.play_id;
+												return gameData.filter((row) => {
+													const playId = typeof row.play_id === 'bigint' ? Number(row.play_id) : row.play_id;
+													const nflId = typeof row.nfl_id === 'bigint' ? Number(row.nfl_id) : row.nfl_id;
+													return playId === currentPlayId && nflId != null && !isNaN(nflId);
+												});
+											})()}
+											playerRiskScores={playerRiskScores}
+											playerPercentiles={playerPercentiles}
+											onPlayerHover={setHoveredPlayerName}
+										/>
+									</div>
+								)}
 							</div>
 						)}
 						<div className="flex flex-col gap-4">
@@ -372,6 +391,7 @@ export default function Home() {
 												headshotUrl={headshotUrl}
 												index={index}
 												riskChange={riskChange}
+												isHovered={hoveredPlayerName === name}
 												onClick={() => handlePlayerClick(name)}
 											/>
 										);

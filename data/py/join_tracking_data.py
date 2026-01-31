@@ -38,15 +38,53 @@ def main():
     postthrow_df = pl.concat(postthrow_dfs)
     print(f"Loaded {len(postthrow_df)} rows from {len(postthrow_files)} postthrow files")
     
-    print("Joining data...")
-    joined_df = prethrow_df.join(
-        postthrow_df,
-        on=["game_id", "play_id", "nfl_id", "frame_id"],
-        how="left",
-        suffix="_postthrow"
+    print("Aligning column schemas...")
+    prethrow_cols = set(prethrow_df.columns)
+    postthrow_cols = set(postthrow_df.columns)
+    prethrow_count = len(prethrow_df)
+    postthrow_count = len(postthrow_df)
+    
+    all_cols = sorted(prethrow_cols | postthrow_cols)
+    prethrow_only_cols = prethrow_cols - postthrow_cols
+    postthrow_only_cols = postthrow_cols - prethrow_cols
+    
+    if prethrow_only_cols or postthrow_only_cols:
+        print(f"Column mismatch detected. Prethrow-only: {len(prethrow_only_cols)}, Postthrow-only: {len(postthrow_only_cols)}")
+        print(f"Adding missing columns as null...")
+        
+        for col in prethrow_only_cols:
+            dtype = prethrow_df[col].dtype
+            postthrow_df = postthrow_df.with_columns(pl.lit(None, dtype=dtype).alias(col))
+        
+        for col in postthrow_only_cols:
+            dtype = postthrow_df[col].dtype
+            prethrow_df = prethrow_df.with_columns(pl.lit(None, dtype=dtype).alias(col))
+        
+        prethrow_df = prethrow_df.select(all_cols)
+        postthrow_df = postthrow_df.select(all_cols)
+    
+    print("Adding phase markers...")
+    prethrow_df = prethrow_df.with_columns(pl.lit(0).alias("_phase"))
+    postthrow_df = postthrow_df.with_columns(pl.lit(1).alias("_phase"))
+    
+    print("Concatenating prethrow and postthrow frames...")
+    joined_df = pl.concat([prethrow_df, postthrow_df])
+    
+    print(f"Sorting by game_id, play_id, _phase, frame_id...")
+    joined_df = joined_df.sort(["game_id", "play_id", "_phase", "frame_id"])
+    
+    print("Creating sequential frame_id across pre and post throw...")
+    joined_df = joined_df.with_columns(
+        (pl.struct(["_phase", "frame_id"])
+         .rank(method="dense")
+         .over(["game_id", "play_id"]) - 1)
+        .alias("frame_id")
     )
     
-    print(f"Joined data: {len(joined_df)} rows")
+    print("Removing phase marker...")
+    joined_df = joined_df.drop("_phase")
+    
+    print(f"Concatenated data: {len(joined_df)} rows (prethrow: {prethrow_count}, postthrow: {postthrow_count})")
     
     output_path = output_dir / "tracking_data.parquet"
     print(f"Saving to {output_path}...")

@@ -8,6 +8,7 @@ interface PlayerRowComponentProps {
 	headshotUrl?: string;
 	index: number;
 	riskChange?: 'up' | 'down' | 'same' | 'first';
+	isHovered?: boolean;
 	onClick?: () => void;
 }
 
@@ -30,6 +31,7 @@ export default function PlayerRowComponent({
 	headshotUrl,
 	index,
 	riskChange,
+	isHovered,
 	onClick,
 }: PlayerRowComponentProps) {
 	const nameParts = name.trim().split(/\s+/);
@@ -39,7 +41,9 @@ export default function PlayerRowComponent({
 
 	return (
 		<div
-			className="relative flex items-end border border-gray-300 h-24 overflow-hidden -mt-px -ml-px cursor-pointer hover:bg-gray-50 transition-colors"
+			className={`relative flex items-end border border-gray-300 h-24 overflow-hidden -mt-px -ml-px cursor-pointer transition-colors ${
+				isHovered ? 'bg-gray-100' : 'hover:bg-gray-50'
+			}`}
 			style={{
 				opacity: 0,
 				animation: `fadeIn 0.4s ease-in-out ${index * 0.05}s forwards`,
