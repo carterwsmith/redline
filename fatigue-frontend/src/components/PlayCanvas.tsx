@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { RotateCcw } from 'lucide-react';
 import type { TrackingWithPbpRow } from '@/lib/parquet';
 
 interface PlayCanvasProps {
@@ -34,6 +35,7 @@ export default function PlayCanvas({
 	const [currentFrame, setCurrentFrame] = useState(0);
 	const [isAnimating, setIsAnimating] = useState(false);
 	const [hoveredPlayer, setHoveredPlayer] = useState<string | null>(null);
+	const [isHoveringReplay, setIsHoveringReplay] = useState(false);
 
 	const framesByPlayer = useRef<Map<number, TrackingWithPbpRow[]>>(new Map());
 	const nflIdToPlayerName = useRef<Map<number, string>>(new Map());
@@ -202,6 +204,10 @@ export default function PlayCanvas({
 		ctx.strokeStyle = '#e5e7eb';
 		ctx.lineWidth = 1;
 		
+		const customFontFamily = typeof window !== 'undefined' 
+			? getComputedStyle(document.body).fontFamily 
+			: 'sans-serif';
+		
 		for (let yardOffset = -50; yardOffset <= 50; yardOffset += 10) {
 			if (yardOffset === 0) continue;
 			const yardLine = lineOfScrimmage + yardOffset;
@@ -216,7 +222,7 @@ export default function PlayCanvas({
 			ctx.stroke();
 
 			ctx.fillStyle = '#6b7280';
-			ctx.font = '12px sans-serif';
+			ctx.font = `12px ${customFontFamily}`;
 			ctx.textAlign = 'left';
 			ctx.fillText((yardOffset > 0 ? '+' : '') + yardOffset.toString(), 5, y - 5);
 		}
@@ -249,12 +255,20 @@ export default function PlayCanvas({
 				ctx.fillStyle = color;
 			}
 			ctx.beginPath();
-			ctx.arc(canvasX, canvasY, 5, 0, Math.PI * 2);
+			ctx.arc(canvasX, canvasY, 7, 0, Math.PI * 2);
 			ctx.fill();
+
+			// ctx.strokeStyle = '#ffffff';
+			// ctx.lineWidth = 3;
+			// ctx.stroke();
+
+			ctx.strokeStyle = '#000000';
+			ctx.lineWidth = 1;
+			ctx.stroke();
 
 			if (isHovered) {
 				ctx.strokeStyle = color;
-				ctx.lineWidth = 2;
+				ctx.lineWidth = 3;
 				ctx.stroke();
 			}
 		}
@@ -356,21 +370,42 @@ export default function PlayCanvas({
 
 		setHoveredPlayer(closestPlayer);
 		onPlayerHover?.(closestPlayer);
-	}, [currentFrame, onPlayerHover]);
+		setIsHoveringReplay(false);
+	}, [currentFrame, onPlayerHover, isAnimating]);
 
 	const handleMouseLeave = useCallback(() => {
 		setHoveredPlayer(null);
 		onPlayerHover?.(null);
+		setIsHoveringReplay(false);
 	}, [onPlayerHover]);
 
+	const handleReplayClick = useCallback(() => {
+		setCurrentFrame(0);
+		setIsAnimating(true);
+	}, []);
+
+	const isPlayFinished = !isAnimating && allFrameIds.current.length > 0 && currentFrame >= allFrameIds.current.length - 1;
+
 	return (
-		<canvas
-			ref={canvasRef}
-			width={800}
-			height={360}
-			className="border border-gray-300 bg-green-50"
-			onMouseMove={handleMouseMove}
-			onMouseLeave={handleMouseLeave}
-		/>
+		<div className="relative">
+			<canvas
+				ref={canvasRef}
+				width={800}
+				height={360}
+				onMouseMove={handleMouseMove}
+				onMouseLeave={handleMouseLeave}
+			/>
+			{isPlayFinished && (
+				<button
+					onClick={handleReplayClick}
+					onMouseEnter={() => setIsHoveringReplay(true)}
+					onMouseLeave={() => setIsHoveringReplay(false)}
+					className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-black/70 hover:bg-black/80 flex items-center justify-center transition-colors cursor-pointer border-2 border-white"
+					aria-label="Replay play"
+				>
+					<RotateCcw className="w-6 h-6 text-white" />
+				</button>
+			)}
+		</div>
 	);
 }
