@@ -33,28 +33,35 @@ export default function ExplainerModal({ open, onOpenChange }: ExplainerModalPro
 					<DialogTitle>Understanding Risk Score</DialogTitle>
 				</DialogHeader>
 				<div className="mt-4 space-y-6">
-					<div className="relative flex items-end border border-gray-300 h-24 overflow-hidden max-w-[300px]">
-						<img
-							alt="Kyle Juszczyk"
-							className="absolute left-0 bottom-0 h-24 w-24 object-cover"
-							src="https://static.www.nfl.com/image/upload/f_auto,q_auto/league/qflumv1aag7yw9mgwpga"
-						/>
-						<div className="flex items-end h-full px-3 ml-24 w-40 overflow-hidden">
-							<div className="flex flex-col justify-end min-w-0 w-full pb-2">
-								<span className="text-xs text-gray-600 mb-1">FB</span>
-								<span className="text-xs font-medium leading-tight">Kyle</span>
-								<span className="text-xs font-medium uppercase leading-tight">Juszczyk</span>
-							</div>
-						</div>
-						<div className="flex flex-col items-end justify-end h-full px-3 pb-2 w-24 flex-shrink-0">
-							<div className="flex flex-col items-end">
-								<div className="mb-1">
-									<ArrowUp className="h-4 w-4 text-green-600" />
+					<div className="flex items-center gap-4">
+						<div className="relative flex items-end border border-gray-300 h-24 overflow-hidden max-w-[300px]">
+							<img
+								alt="Kyle Juszczyk"
+								className="absolute left-0 bottom-0 h-24 w-24 object-cover"
+								src="https://static.www.nfl.com/image/upload/f_auto,q_auto/league/qflumv1aag7yw9mgwpga"
+							/>
+							<div className="flex items-end h-full px-3 ml-24 w-40 overflow-hidden">
+								<div className="flex flex-col justify-end min-w-0 w-full pb-2">
+									<span className="text-xs text-gray-600 mb-1">FB</span>
+									<span className="text-xs font-medium leading-tight">Kyle</span>
+									<span className="text-xs font-medium uppercase leading-tight">Juszczyk</span>
 								</div>
-								<span className="text-3xl font-bold" style={{ color: riskColor }}>{placeholderRiskScore.toFixed(1)}</span>
 							</div>
-							<span className="text-xs text-gray-600">{placeholderPercentile}% for FB</span>
+							<div className="flex flex-col items-end justify-end h-full px-3 pb-2 w-24 flex-shrink-0">
+								<div className="flex flex-col items-end">
+									<div className="mb-1">
+										<ArrowUp className="h-4 w-4 text-green-600" />
+									</div>
+									<span className="text-3xl font-bold" style={{ color: riskColor }}>{placeholderRiskScore.toFixed(1)}</span>
+								</div>
+								<span className="text-xs text-gray-600">{placeholderPercentile}% for FB</span>
+							</div>
 						</div>
+						<ul className="text-sm space-y-1">
+							<li>• Increased from last play</li>
+							<li>• Latest risk score: {placeholderRiskScore.toFixed(1)}</li>
+							<li>• {placeholderPercentile}% for position</li>
+						</ul>
 					</div>
 					<div className="space-y-4">
 						<p className="text-sm">
