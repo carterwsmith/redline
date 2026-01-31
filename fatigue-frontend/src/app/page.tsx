@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Activity } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Activity, HelpCircle } from 'lucide-react';
 import { loadTrackingWithPbp, loadPlayers, type TrackingWithPbpRow, type InjuryRow, type PlayerRow } from '@/lib/parquet';
 import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
 import { calculateOverallRiskScore, calculateRiskFactors, type RiskFactors } from '@/lib/metrics';
@@ -9,6 +9,7 @@ import { getRiskScorePercentile } from '@/lib/risk-percentiles-client';
 import PlayerRowComponent from '@/components/PlayerRow';
 import PlayerModal from '@/components/PlayerModal';
 import PlayCanvas from '@/components/PlayCanvas';
+import ExplainerModal from '@/components/ExplainerModal';
 
 const GAME_FILE = '/game_2024010710.parquet';
 const PLAYERS_FILE = '/players.parquet';
@@ -56,6 +57,7 @@ export default function Home() {
 	const [selectedPlayerName, setSelectedPlayerName] = useState<string | null>(null);
 	const [selectedPlayerRiskFactors, setSelectedPlayerRiskFactors] = useState<RiskFactors | null>(null);
 	const [hoveredPlayerName, setHoveredPlayerName] = useState<string | null>(null);
+	const [explainerOpen, setExplainerOpen] = useState(false);
 
 	useEffect(() => {
 		async function loadGameData() {
@@ -353,10 +355,19 @@ export default function Home() {
 					<>
 						{plays.length > 0 && (
 							<div className="flex flex-col gap-4">
-								<div className="flex items-center gap-2 mb-2 -mt-8">
-									<Activity className="h-6 w-6" />
-									<h1 className="text-2xl font-bold">REDLINE</h1>
-									<p className="text-sm text-gray-600 ml-2">Athlete intelligence</p>
+								<div className="flex items-center justify-between mb-2 -mt-8">
+									<div className="flex items-center gap-2">
+										<Activity className="h-6 w-6" />
+										<h1 className="text-2xl font-bold">REDLINE</h1>
+										<p className="text-sm text-gray-600 ml-2">Athlete intelligence</p>
+									</div>
+									<button
+										onClick={() => setExplainerOpen(true)}
+										className="flex items-center justify-center w-8 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
+										aria-label="Open explainer"
+									>
+										<HelpCircle className="h-5 w-5 text-white" />
+									</button>
 								</div>
 								{scoreboardData && (
 									<div className="flex items-center justify-center gap-6 text-base">
@@ -390,7 +401,7 @@ export default function Home() {
 									<button
 										onClick={handlePreviousPlay}
 										disabled={currentPlayIndex === 0}
-										className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 transition-colors"
+										className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 transition-colors cursor-pointer"
 										aria-label="Previous play"
 									>
 										<ChevronLeft className="h-6 w-6 text-black" />
@@ -404,7 +415,7 @@ export default function Home() {
 									<button
 										onClick={handleNextPlay}
 										disabled={currentPlayIndex === plays.length - 1}
-										className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 transition-colors"
+										className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-300 transition-colors cursor-pointer"
 										aria-label="Next play"
 									>
 										<ChevronRight className="h-6 w-6 text-black" />
@@ -504,6 +515,10 @@ export default function Home() {
 					})()}
 				/>
 			)}
+			<ExplainerModal
+				open={explainerOpen}
+				onOpenChange={setExplainerOpen}
+			/>
 		</div>
 	);
 }
