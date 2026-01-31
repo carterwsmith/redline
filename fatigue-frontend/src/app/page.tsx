@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Activity, HelpCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Activity, HelpCircle, MessageSquare } from 'lucide-react';
 import { loadTrackingWithPbp, loadPlayers, type TrackingWithPbpRow, type InjuryRow, type PlayerRow } from '@/lib/parquet';
 import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
 import { calculateOverallRiskScore, calculateRiskFactors, type RiskFactors } from '@/lib/metrics';
@@ -10,6 +10,7 @@ import PlayerRowComponent from '@/components/PlayerRow';
 import PlayerModal from '@/components/PlayerModal';
 import PlayCanvas from '@/components/PlayCanvas';
 import ExplainerModal from '@/components/ExplainerModal';
+import ChatbotModal from '@/components/ChatbotModal';
 
 const GAME_FILE = '/game_2024010710.parquet';
 const PLAYERS_FILE = '/players.parquet';
@@ -58,6 +59,7 @@ export default function Home() {
 	const [selectedPlayerRiskFactors, setSelectedPlayerRiskFactors] = useState<RiskFactors | null>(null);
 	const [hoveredPlayerName, setHoveredPlayerName] = useState<string | null>(null);
 	const [explainerOpen, setExplainerOpen] = useState(false);
+	const [chatbotOpen, setChatbotOpen] = useState(false);
 
 	useEffect(() => {
 		async function loadGameData() {
@@ -361,13 +363,22 @@ export default function Home() {
 										<h1 className="text-2xl font-bold">REDLINE</h1>
 										<p className="text-sm text-gray-600 ml-2">Athlete intelligence</p>
 									</div>
-									<button
-										onClick={() => setExplainerOpen(true)}
-										className="flex items-center justify-center w-8 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
-										aria-label="Open explainer"
-									>
-										<HelpCircle className="h-5 w-5 text-white" />
-									</button>
+									<div className="flex items-center gap-2">
+										<button
+											onClick={() => setChatbotOpen(true)}
+											className="flex items-center justify-center w-8 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
+											aria-label="Open chatbot"
+										>
+											<MessageSquare className="h-5 w-5 text-white" />
+										</button>
+										<button
+											onClick={() => setExplainerOpen(true)}
+											className="flex items-center justify-center w-8 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
+											aria-label="Open explainer"
+										>
+											<HelpCircle className="h-5 w-5 text-white" />
+										</button>
+									</div>
 								</div>
 								{scoreboardData && (
 									<div className="flex items-center justify-center gap-6 text-base">
@@ -518,6 +529,13 @@ export default function Home() {
 			<ExplainerModal
 				open={explainerOpen}
 				onOpenChange={setExplainerOpen}
+			/>
+			<ChatbotModal
+				open={chatbotOpen}
+				onOpenChange={setChatbotOpen}
+				gameData={gameData}
+				currentPlayId={currentPlay ? (typeof currentPlay.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay.play_id) : 0}
+				playDescriptions={new Map(plays.map(p => [p.play_id, p.desc]))}
 			/>
 		</div>
 	);
