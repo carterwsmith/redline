@@ -23,3 +23,18 @@ body {
 	color: var(--foreground);
 	font-family: var(--font-custom), sans-serif;
 }
+
+@keyframes fadeIn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.fade-in {
+	opacity: 0;
+	animation: fadeIn 0.4s ease-in-out forwards;
+	will-change: opacity;
+}

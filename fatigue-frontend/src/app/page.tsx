@@ -5,6 +5,7 @@ import { loadTrackingWithPbp, loadPlayers, type TrackingWithPbpRow, type InjuryR
 import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
 import { calculateOverallRiskScore } from '@/lib/metrics';
 import { getRiskScorePercentile } from '@/lib/risk-percentiles-client';
+import PlayerRowComponent from '@/components/PlayerRow';
 
 const GAME_FILE = '/game_2024010710.parquet';
 const PLAYERS_FILE = '/players.parquet';
@@ -264,36 +265,28 @@ export default function Home() {
 							</div>
 						)}
 						<div className="flex flex-col gap-4">
-							<h2 className="text-xl font-semibold">Players with Tracking ({playerNames.length})</h2>
+							<h2 className="text-xl font-semibold">Players on Current Play ({playerRiskScores.size})</h2>
 							<div className="flex flex-col gap-2">
-								{playerNames.map((name) => {
-									const riskScore = playerRiskScores.get(name);
-									const percentile = playerPercentiles.get(name);
-									const nflId = playerNameToNflId.get(name);
-									const headshotUrl = nflId !== undefined ? nflIdToHeadshot.get(nflId) : undefined;
-									return (
-										<div key={name} className="flex items-center gap-3">
-											{headshotUrl ? (
-												<img
-													src={headshotUrl}
-													alt={name}
-													className="w-10 h-10 rounded-full object-cover border border-gray-300"
-												/>
-											) : (
-												<div className="w-10 h-10 rounded-full bg-gray-200 border border-gray-300 flex items-center justify-center text-xs text-gray-500">
-													{name.charAt(0)}
-												</div>
-											)}
-											<span>{name}</span>
-											{riskScore !== undefined && (
-												<span className="text-sm text-white">
-													({riskScore.toFixed(1)}
-													{percentile !== undefined && `, ${percentile}th percentile`})
-												</span>
-											)}
-										</div>
-									);
-								})}
+								{Array.from(playerRiskScores.entries())
+									.sort(([, scoreA], [, scoreB]) => scoreB - scoreA)
+									.map(([name, riskScore], index) => {
+										const percentile = playerPercentiles.get(name);
+										const nflId = playerNameToNflId.get(name);
+										const headshotUrl = nflId !== undefined ? nflIdToHeadshot.get(nflId) : undefined;
+										const position = playerNameToPosition.get(name);
+										const playId = typeof currentPlay?.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay?.play_id;
+										return (
+											<PlayerRowComponent
+												key={`${playId}-${name}`}
+												name={name}
+												riskScore={riskScore}
+												percentile={percentile}
+												position={position}
+												headshotUrl={headshotUrl}
+												index={index}
+											/>
+										);
+									})}
 							</div>
 						</div>
 					</>
