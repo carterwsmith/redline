@@ -351,3 +351,86 @@ export function calculateOverallRiskScore(
 
   return results;
 }
+
+export interface RiskFactors {
+  loadFactor: number;
+  fatigueFactor: number;
+  biomechanicalStress: number;
+  contextualFactor: number;
+  acwr: number | null;
+  surface: string | undefined;
+  quarter: number;
+  injuryCount: number;
+  playerAge: number | null;
+}
+
+export function calculateRiskFactors(
+  playFrames: TrackingWithPbpRow[],
+  allPlayerPlays: TrackingWithPbpRow[],
+  nflId: number,
+  injuries: InjuryRow[],
+  playerGsisIdMap?: Map<number, string>
+): RiskFactors | null {
+  if (playFrames.length === 0) return null;
+
+  const firstFrame = playFrames[0];
+  const gameId = firstFrame.game_id;
+  const frameQtr = (firstFrame as TrackingWithPbpRow)['qtr'] as number | undefined;
+  const currentQtr = typeof frameQtr === 'number' ? frameQtr : 1;
+  const surface = (firstFrame as TrackingWithPbpRow)['surface'] as string | undefined;
+
+  const allPlaysForPlayer = getPlaysByPlayerWithPbp(allPlayerPlays, nflId);
+  const acwr = calculateACWR(allPlaysForPlayer, gameId, nflId);
+  const loadFactor = calculateLoadFactor(acwr);
+
+  const q1Plays = allPlaysForPlayer.filter(
+    (p) => {
+      const qtr = (p as TrackingWithPbpRow)['qtr'] as number | undefined;
+      return typeof qtr === 'number' && qtr === 1 && p.game_id === gameId;
+    }
+  );
+  const currentQtrPlays = allPlaysForPlayer.filter(
+    (p) => {
+      const qtr = (p as TrackingWithPbpRow)['qtr'] as number | undefined;
+      return typeof qtr === 'number' && qtr === currentQtr && p.game_id === gameId;
+    }
+  );
+  const fatigueFactor = calculateFatigueFactor(currentQtrPlays, q1Plays);
+
+  const biomechanicalStress = calculateBiomechanicalStress(
+    playFrames,
+    allPlaysForPlayer
+  );
+
+  const firstPlay = playFrames[0];
+  const playerBirthDate = firstPlay?.player_birth_date;
+  const gsisId = playerGsisIdMap?.get(nflId);
+  const playerInjuries = gsisId
+    ? injuries.filter((inj) => inj.gsis_id === gsisId)
+    : [];
+  const injuryCount = playerInjuries.length;
+
+  let playerAge: number | null = null;
+  if (playerBirthDate) {
+    const birthDate = new Date(playerBirthDate);
+    playerAge = (new Date().getTime() - birthDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
+  }
+
+  const contextualFactor = calculateContextualFactor(
+    surface,
+    playerBirthDate,
+    injuryCount
+  );
+
+  return {
+    loadFactor,
+    fatigueFactor,
+    biomechanicalStress,
+    contextualFactor,
+    acwr,
+    surface,
+    quarter: currentQtr,
+    injuryCount,
+    playerAge,
+  };
+}

@@ -4,9 +4,10 @@ import { useEffect, useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { loadTrackingWithPbp, loadPlayers, type TrackingWithPbpRow, type InjuryRow, type PlayerRow } from '@/lib/parquet';
 import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
-import { calculateOverallRiskScore } from '@/lib/metrics';
+import { calculateOverallRiskScore, calculateRiskFactors, type RiskFactors } from '@/lib/metrics';
 import { getRiskScorePercentile } from '@/lib/risk-percentiles-client';
 import PlayerRowComponent from '@/components/PlayerRow';
+import PlayerModal from '@/components/PlayerModal';
 
 const GAME_FILE = '/game_2024010710.parquet';
 const PLAYERS_FILE = '/players.parquet';
@@ -51,6 +52,8 @@ export default function Home() {
 	const [headshotsLoaded, setHeadshotsLoaded] = useState(false);
 	const [previousRiskScores, setPreviousRiskScores] = useState<Map<string, number>>(new Map());
 	const [riskScoreChanges, setRiskScoreChanges] = useState<Map<string, 'up' | 'down' | 'same' | 'first'>>(new Map());
+	const [selectedPlayerName, setSelectedPlayerName] = useState<string | null>(null);
+	const [selectedPlayerRiskFactors, setSelectedPlayerRiskFactors] = useState<RiskFactors | null>(null);
 
 	useEffect(() => {
 		async function loadGameData() {
@@ -281,6 +284,35 @@ export default function Home() {
 		calculatePercentiles();
 	}, [currentPlayIndex, currentPlay, gameData, playerNameToNflId, playerNameToPosition]);
 
+	const handlePlayerClick = (playerName: string) => {
+		if (!currentPlay) return;
+
+		const nflId = playerNameToNflId.get(playerName);
+		if (!nflId) return;
+
+		const currentPlayId = typeof currentPlay.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay.play_id;
+		const currentPlayRows = gameData.filter((row) => {
+			const playId = typeof row.play_id === 'bigint' ? Number(row.play_id) : row.play_id;
+			return playId === currentPlayId && row.player_name === playerName;
+		});
+
+		if (currentPlayRows.length === 0) return;
+
+		const allPlayerPlays = getPlaysByPlayerWithPbp(gameData, nflId);
+		const sortedAllPlayerPlays = sortPlaysChronologically(allPlayerPlays);
+		const injuries: InjuryRow[] = [];
+
+		const riskFactors = calculateRiskFactors(
+			currentPlayRows,
+			sortedAllPlayerPlays,
+			nflId,
+			injuries
+		);
+
+		setSelectedPlayerName(playerName);
+		setSelectedPlayerRiskFactors(riskFactors);
+	};
+
 	return (
 		<div className="font-sans min-h-screen p-8 pb-20 sm:p-20">
 			<main className="flex flex-col gap-8">
@@ -340,6 +372,7 @@ export default function Home() {
 												headshotUrl={headshotUrl}
 												index={index}
 												riskChange={riskChange}
+												onClick={() => handlePlayerClick(name)}
 											/>
 										);
 									})}
@@ -349,6 +382,47 @@ export default function Home() {
 					</>
 				)}
 			</main>
+			{selectedPlayerName && currentPlay && (
+				<PlayerModal
+					open={selectedPlayerName !== null}
+					onOpenChange={(open) => {
+						if (!open) {
+							setSelectedPlayerName(null);
+							setSelectedPlayerRiskFactors(null);
+						}
+					}}
+					playerName={selectedPlayerName}
+					position={playerNameToPosition.get(selectedPlayerName) || undefined}
+					riskFactors={selectedPlayerRiskFactors}
+					currentPlay={(() => {
+						if (!currentPlay) return [];
+						const currentPlayId = typeof currentPlay.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay.play_id;
+						const nflId = playerNameToNflId.get(selectedPlayerName);
+						if (!nflId) return [];
+						return gameData.filter((row) => {
+							const playId = typeof row.play_id === 'bigint' ? Number(row.play_id) : row.play_id;
+							const rowNflId = typeof row.nfl_id === 'bigint' ? Number(row.nfl_id) : row.nfl_id;
+							return playId === currentPlayId && rowNflId === nflId;
+						});
+					})()}
+					allPlayerPlays={(() => {
+						const nflId = playerNameToNflId.get(selectedPlayerName);
+						if (!nflId) return [];
+						const allPlays = getPlaysByPlayerWithPbp(gameData, nflId);
+						return sortPlaysChronologically(allPlays);
+					})()}
+					playDescription={currentPlay.desc || 'No description available'}
+					gameId={(() => {
+						if (!currentPlay) return '';
+						const currentPlayId = typeof currentPlay.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay.play_id;
+						const firstRow = gameData.find((row) => {
+							const playId = typeof row.play_id === 'bigint' ? Number(row.play_id) : row.play_id;
+							return playId === currentPlayId;
+						});
+						return firstRow?.game_id || '';
+					})()}
+				/>
+			)}
 		</div>
 	);
 }

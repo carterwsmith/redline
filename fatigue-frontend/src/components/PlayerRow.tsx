@@ -8,16 +8,17 @@ interface PlayerRowComponentProps {
 	headshotUrl?: string;
 	index: number;
 	riskChange?: 'up' | 'down' | 'same' | 'first';
+	onClick?: () => void;
 }
 
 function getRiskColor(percentile: number | undefined): string {
 	if (percentile === undefined) {
-		return 'rgb(255, 255, 255)';
+		return 'rgb(0, 0, 0)';
 	}
 	const normalizedPercentile = Math.max(0, Math.min(100, percentile)) / 100;
-	const r = 255;
-	const g = Math.round(255 * (1 - normalizedPercentile));
-	const b = Math.round(255 * (1 - normalizedPercentile));
+	const r = Math.round(255 * normalizedPercentile);
+	const g = 0;
+	const b = 0;
 	return `rgb(${r}, ${g}, ${b})`;
 }
 
@@ -29,6 +30,7 @@ export default function PlayerRowComponent({
 	headshotUrl,
 	index,
 	riskChange,
+	onClick,
 }: PlayerRowComponentProps) {
 	const nameParts = name.trim().split(/\s+/);
 	const firstName = nameParts.slice(0, -1).join(' ');
@@ -37,11 +39,12 @@ export default function PlayerRowComponent({
 
 	return (
 		<div
-			className="relative flex items-end border border-gray-300 h-24 overflow-hidden -mt-px -ml-px"
+			className="relative flex items-end border border-gray-300 h-24 overflow-hidden -mt-px -ml-px cursor-pointer hover:bg-gray-50 transition-colors"
 			style={{
 				opacity: 0,
 				animation: `fadeIn 0.4s ease-in-out ${index * 0.05}s forwards`,
 			}}
+			onClick={onClick}
 		>
 			{headshotUrl ? (
 				<img
