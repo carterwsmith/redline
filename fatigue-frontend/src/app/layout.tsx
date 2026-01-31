@@ -1,15 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const geistSans = Geist({
-	variable: "--font-geist-sans",
-	subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-	variable: "--font-geist-mono",
-	subsets: ["latin"],
+const customFont = localFont({
+	src: [
+		{
+			path: "../fonts/stratum-reg.ttf",
+			weight: "400",
+			style: "normal",
+		},
+		{
+			path: "../fonts/stratum-bold.ttf",
+			weight: "700",
+			style: "normal",
+		},
+	],
+	variable: "--font-custom",
+	display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -27,7 +34,7 @@ export default function RootLayout({
 			<head>
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 			</head>
-			<body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>{children}</body>
+			<body className={`${customFont.variable} antialiased`}>{children}</body>
 		</html>
 	);
 }
