@@ -38,15 +38,16 @@ export function calculateAccelerationDecay(
   const currentAvgAccel =
     currentPlay.reduce((sum, frame) => sum + frame.a, 0) / currentPlay.length;
 
-  const playIds = [...new Set(allPlayerPlays.map((p) => p.play_id))];
+  const playIds = [...new Set(allPlayerPlays.map((p) => typeof p.play_id === 'bigint' ? Number(p.play_id) : p.play_id))];
   const currentPlayIndex = playIds.indexOf(currentPlayId);
 
   if (currentPlayIndex < 10) return null;
 
   const first10PlayIds = playIds.slice(0, 10);
-  const first10Frames = allPlayerPlays.filter((p) =>
-    first10PlayIds.includes(p.play_id)
-  );
+  const first10Frames = allPlayerPlays.filter((p) => {
+    const playId = typeof p.play_id === 'bigint' ? Number(p.play_id) : p.play_id;
+    return first10PlayIds.includes(playId);
+  });
 
   if (first10Frames.length === 0) return null;
 
@@ -67,7 +68,11 @@ export function calculateAccelerationDecay(
 export function calculateJerk(plays: TrackingDataRow[]): number {
   if (plays.length < 2) return 0;
 
-  const sortedPlays = [...plays].sort((a, b) => a.frame_id - b.frame_id);
+  const sortedPlays = [...plays].sort((a, b) => {
+    const aFrameId = typeof a.frame_id === 'bigint' ? Number(a.frame_id) : a.frame_id;
+    const bFrameId = typeof b.frame_id === 'bigint' ? Number(b.frame_id) : b.frame_id;
+    return aFrameId - bFrameId;
+  });
   let totalJerk = 0;
 
   for (let i = 1; i < sortedPlays.length; i++) {

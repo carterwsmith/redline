@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { loadTrackingWithPbp, type TrackingWithPbpRow } from '@/lib/parquet';
-import { getUniquePlayerNames } from '@/lib/data-utils';
+import { useEffect, useState, useMemo } from 'react';
+import { loadTrackingWithPbp, type TrackingWithPbpRow, type InjuryRow } from '@/lib/parquet';
+import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
+import { calculateOverallRiskScore } from '@/lib/metrics';
+import { getRiskScorePercentile } from '@/lib/risk-percentiles-client';
 
 const GAME_FILE = '/game_2024010710.parquet';
 const ONLY_SHOW_PLAYS_WITH_TRACKING = true;
@@ -39,13 +41,16 @@ export default function Home() {
 	const [currentPlayIndex, setCurrentPlayIndex] = useState(0);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
+	const [gameData, setGameData] = useState<TrackingWithPbpRow[]>([]);
+	const [playerRiskScores, setPlayerRiskScores] = useState<Map<string, number>>(new Map());
+	const [playerPercentiles, setPlayerPercentiles] = useState<Map<string, number>>(new Map());
 
 	useEffect(() => {
 		async function loadGameData() {
 			try {
 				setLoading(true);
-				const gameData = await loadTrackingWithPbp(GAME_FILE);
-				const playsWithTracking = gameData.filter((row) => row.player_name != null && row.player_name !== '');
+				const loadedGameData = await loadTrackingWithPbp(GAME_FILE);
+				const playsWithTracking = loadedGameData.filter((row) => row.player_name != null && row.player_name !== '');
 				const uniqueNames = getUniquePlayerNames(playsWithTracking).sort();
 				
 				const playsWithTrackingIds = ONLY_SHOW_PLAYS_WITH_TRACKING
@@ -55,8 +60,9 @@ export default function Home() {
 						}))
 					: undefined;
 				
-				const uniquePlays = getUniquePlays(gameData, playsWithTrackingIds);
+				const uniquePlays = getUniquePlays(loadedGameData, playsWithTrackingIds);
 				
+				setGameData(loadedGameData);
 				setPlayerNames(uniqueNames);
 				setPlays(uniquePlays);
 			} catch (err) {
@@ -80,6 +86,100 @@ export default function Home() {
 	};
 
 	const currentPlay = plays[currentPlayIndex];
+
+	const playerNameToNflId = useMemo(() => {
+		const map = new Map<string, number>();
+		for (const row of gameData) {
+			if (row.player_name && !map.has(row.player_name)) {
+				map.set(row.player_name, row.nfl_id);
+			}
+		}
+		return map;
+	}, [gameData]);
+
+	const playerNameToPosition = useMemo(() => {
+		const map = new Map<string, string>();
+		for (const row of gameData) {
+			if (row.player_name && row.player_position && !map.has(row.player_name)) {
+				map.set(row.player_name, row.player_position);
+			}
+		}
+		return map;
+	}, [gameData]);
+
+	useEffect(() => {
+		if (!currentPlay || gameData.length === 0) {
+			setPlayerRiskScores(new Map());
+			setPlayerPercentiles(new Map());
+			return;
+		}
+
+		const currentPlayId = typeof currentPlay.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay.play_id;
+		const currentPlayRows = gameData.filter((row) => {
+			const playId = typeof row.play_id === 'bigint' ? Number(row.play_id) : row.play_id;
+			return playId === currentPlayId && row.player_name != null && row.player_name !== '';
+		});
+
+		if (currentPlayRows.length === 0) {
+			setPlayerRiskScores(new Map());
+			setPlayerPercentiles(new Map());
+			return;
+		}
+
+		const playersInCurrentPlay = new Set<string>();
+		for (const row of currentPlayRows) {
+			if (row.player_name) {
+				playersInCurrentPlay.add(row.player_name);
+			}
+		}
+
+		const newRiskScores = new Map<string, number>();
+		const injuries: InjuryRow[] = [];
+
+		for (const playerName of playersInCurrentPlay) {
+			const nflId = playerNameToNflId.get(playerName);
+			if (!nflId) continue;
+
+			const allPlayerPlays = getPlaysByPlayerWithPbp(gameData, nflId);
+			const sortedAllPlayerPlays = sortPlaysChronologically(allPlayerPlays);
+
+			const currentPlayFrames = currentPlayRows.filter((row) => row.nfl_id === nflId);
+
+			if (currentPlayFrames.length === 0) continue;
+
+			const riskScores = calculateOverallRiskScore(
+				currentPlayFrames,
+				sortedAllPlayerPlays,
+				injuries
+			);
+
+			const playerScores = riskScores.get(nflId);
+			if (playerScores) {
+				const score = playerScores.get(currentPlayId);
+				if (score !== undefined) {
+					newRiskScores.set(playerName, score);
+				}
+			}
+		}
+
+		setPlayerRiskScores(newRiskScores);
+
+		async function calculatePercentiles() {
+			const newPercentiles = new Map<string, number>();
+			for (const [playerName, riskScore] of newRiskScores.entries()) {
+				const position = playerNameToPosition.get(playerName);
+				if (position) {
+					const percentile = await getRiskScorePercentile(position, riskScore);
+					if (percentile !== null) {
+						newPercentiles.set(playerName, percentile);
+					}
+				}
+			}
+			setPlayerPercentiles(newPercentiles);
+		}
+
+		calculatePercentiles();
+	}, [currentPlayIndex, currentPlay, gameData, playerNameToNflId, playerNameToPosition]);
 
 	return (
 		<div className="font-sans min-h-screen p-8 pb-20 sm:p-20">
@@ -121,9 +221,21 @@ export default function Home() {
 						<div className="flex flex-col gap-4">
 							<h2 className="text-xl font-semibold">Players with Tracking ({playerNames.length})</h2>
 							<div className="flex flex-col gap-2">
-								{playerNames.map((name) => (
-									<div key={name}>{name}</div>
-								))}
+								{playerNames.map((name) => {
+									const riskScore = playerRiskScores.get(name);
+									const percentile = playerPercentiles.get(name);
+									return (
+										<div key={name} className="flex items-center gap-2">
+											<span>{name}</span>
+											{riskScore !== undefined && (
+												<span className="text-sm text-gray-600">
+													({riskScore.toFixed(1)}
+													{percentile !== undefined && `, ${percentile}th percentile`})
+												</span>
+											)}
+										</div>
+									);
+								})}
 							</div>
 						</div>
 					</>

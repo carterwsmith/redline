@@ -28,10 +28,11 @@ export function groupPlaysByPlayId(
 ): Map<number, TrackingDataRow[]> {
   const grouped = new Map<number, TrackingDataRow[]>();
   for (const play of plays) {
-    if (!grouped.has(play.play_id)) {
-      grouped.set(play.play_id, []);
+    const playId = typeof play.play_id === 'bigint' ? Number(play.play_id) : play.play_id;
+    if (!grouped.has(playId)) {
+      grouped.set(playId, []);
     }
-    grouped.get(play.play_id)!.push(play);
+    grouped.get(playId)!.push(play);
   }
   return grouped;
 }
@@ -44,10 +45,11 @@ export function groupPlaysByPlayIdWithPbp(
 ): Map<number, TrackingWithPbpRow[]> {
   const grouped = new Map<number, TrackingWithPbpRow[]>();
   for (const play of plays) {
-    if (!grouped.has(play.play_id)) {
-      grouped.set(play.play_id, []);
+    const playId = typeof play.play_id === 'bigint' ? Number(play.play_id) : play.play_id;
+    if (!grouped.has(playId)) {
+      grouped.set(playId, []);
     }
-    grouped.get(play.play_id)!.push(play);
+    grouped.get(playId)!.push(play);
   }
   return grouped;
 }
@@ -79,7 +81,9 @@ export function groupPlaysByQuarter(
     const aQtr = typeof a.qtr === 'number' ? a.qtr : 0;
     const bQtr = typeof b.qtr === 'number' ? b.qtr : 0;
     if (aQtr !== bQtr) return aQtr - bQtr;
-    return a.frame_id - b.frame_id;
+    const aFrameId = typeof a.frame_id === 'bigint' ? Number(a.frame_id) : a.frame_id;
+    const bFrameId = typeof b.frame_id === 'bigint' ? Number(b.frame_id) : b.frame_id;
+    return aFrameId - bFrameId;
   });
 
   const grouped: TrackingWithPbpRow[][] = [];
@@ -121,9 +125,13 @@ export function sortPlaysChronologically(
       return a.game_id.localeCompare(b.game_id);
     }
     if (a.play_id !== b.play_id) {
-      return a.play_id - b.play_id;
+      const aPlayId = typeof a.play_id === 'bigint' ? Number(a.play_id) : a.play_id;
+      const bPlayId = typeof b.play_id === 'bigint' ? Number(b.play_id) : b.play_id;
+      return aPlayId - bPlayId;
     }
-    return a.frame_id - b.frame_id;
+    const aFrameId = typeof a.frame_id === 'bigint' ? Number(a.frame_id) : a.frame_id;
+    const bFrameId = typeof b.frame_id === 'bigint' ? Number(b.frame_id) : b.frame_id;
+    return aFrameId - bFrameId;
   });
 }
 
@@ -141,7 +149,7 @@ export function getPlaysByGameId(
  * Gets unique play IDs from tracking data (plays that have tracking).
  */
 export function getUniquePlayIds(plays: TrackingWithPbpRow[]): number[] {
-  return [...new Set(plays.map((play) => play.play_id))];
+  return [...new Set(plays.map((play) => typeof play.play_id === 'bigint' ? Number(play.play_id) : play.play_id))];
 }
 
 /**
