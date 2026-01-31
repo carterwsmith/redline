@@ -41,6 +41,14 @@ export default function PlayCanvas({
 	const nflIdToPlayerName = useRef<Map<number, string>>(new Map());
 	const allFrameIds = useRef<number[]>([]);
 	const sortedFramesRef = useRef<TrackingWithPbpRow[]>([]);
+	const playViewBounds = useRef<{
+		lineOfScrimmage: number;
+		shouldFlip: boolean;
+		displayMinX: number;
+		displayMaxX: number;
+	} | null>(null);
+	const lastPlayFramesLength = useRef<number>(0);
+	const lastFirstFrameId = useRef<number | bigint | null>(null);
 
 	useEffect(() => {
 		if (playFrames.length === 0) {
@@ -48,6 +56,19 @@ export default function PlayCanvas({
 			setIsAnimating(false);
 			return;
 		}
+
+		// Check if playFrames have actually changed
+		const firstFrameId = playFrames[0]?.frame_id;
+		if (
+			playFrames.length === lastPlayFramesLength.current &&
+			firstFrameId === lastFirstFrameId.current
+		) {
+			// Frames haven't changed, don't reset animation
+			return;
+		}
+
+		lastPlayFramesLength.current = playFrames.length;
+		lastFirstFrameId.current = firstFrameId;
 
 		const sortedFrames = [...playFrames].sort((a, b) => {
 			const aFrameId = typeof a.frame_id === 'bigint' ? Number(a.frame_id) : a.frame_id;
@@ -87,6 +108,41 @@ export default function PlayCanvas({
 		}
 		framesByPlayer.current = byPlayer;
 		nflIdToPlayerName.current = nflIdToName;
+
+		// Calculate view bounds once for the entire play using all frames
+		let allMinX = Infinity;
+		let allMaxX = -Infinity;
+		let allSumX = 0;
+		let allCountX = 0;
+		
+		for (const frame of sortedFrames) {
+			const x = typeof frame.x === 'number' ? frame.x : 0;
+			if (x < allMinX) allMinX = x;
+			if (x > allMaxX) allMaxX = x;
+			allSumX += x;
+			allCountX++;
+		}
+
+		const firstFrame = sortedFrames[0];
+		const lineOfScrimmage = firstFrame?.absolute_yardline_number 
+			? (typeof firstFrame.absolute_yardline_number === 'bigint' 
+				? Number(firstFrame.absolute_yardline_number) 
+				: firstFrame.absolute_yardline_number)
+			: allMinX;
+
+		const avgX = allCountX > 0 ? allSumX / allCountX : lineOfScrimmage;
+		const shouldFlip = avgX > lineOfScrimmage;
+
+		const padding = 5;
+		const displayMinX = Math.min(allMinX, lineOfScrimmage - 10) - padding;
+		const displayMaxX = Math.max(allMaxX, lineOfScrimmage + 10) + padding;
+
+		playViewBounds.current = {
+			lineOfScrimmage,
+			shouldFlip,
+			displayMinX,
+			displayMaxX,
+		};
 
 		setCurrentFrame(0);
 		setIsAnimating(true);
@@ -149,11 +205,6 @@ export default function PlayCanvas({
 
 		const frameIdToShow = typeof frameToShow.frame_id === 'bigint' ? Number(frameToShow.frame_id) : frameToShow.frame_id;
 		const playerPositions = new Map<number, { x: number; y: number; nflId: number; playerName: string | null }>();
-
-		let minX = Infinity;
-		let maxX = -Infinity;
-		let sumX = 0;
-		let countX = 0;
 		
 		for (const frame of sortedFramesRef.current) {
 			const fFrameId = typeof frame.frame_id === 'bigint' ? Number(frame.frame_id) : frame.frame_id;
@@ -165,28 +216,14 @@ export default function PlayCanvas({
 					const y = typeof frame.y === 'number' ? frame.y : 0;
 					const playerName = nflIdToPlayerName.current.get(nflId) || null;
 					playerPositions.set(nflId, { x, y, nflId, playerName });
-					
-					if (x < minX) minX = x;
-					if (x > maxX) maxX = x;
-					sumX += x;
-					countX++;
 				}
 			}
 		}
 
-		const lineOfScrimmage = frameToShow.absolute_yardline_number 
-			? (typeof frameToShow.absolute_yardline_number === 'bigint' 
-				? Number(frameToShow.absolute_yardline_number) 
-				: frameToShow.absolute_yardline_number)
-			: minX;
-
-		const avgX = countX > 0 ? sumX / countX : lineOfScrimmage;
-		const shouldFlip = avgX > lineOfScrimmage;
-
-		const range = Math.max(maxX - minX, 20);
-		const padding = 5;
-		const displayMinX = Math.min(minX, lineOfScrimmage - 10) - padding;
-		const displayMaxX = Math.max(maxX, lineOfScrimmage + 10) + padding;
+		// Use pre-calculated view bounds for the entire play
+		if (!playViewBounds.current) return;
+		
+		const { lineOfScrimmage, shouldFlip, displayMinX, displayMaxX } = playViewBounds.current;
 
 		const scaleX = width / FIELD_WIDTH;
 		const scaleY = height / (displayMaxX - displayMinX);
@@ -303,17 +340,13 @@ export default function PlayCanvas({
 		let closestPlayer: string | null = null;
 		let closestDistance = Infinity;
 
-		if (allFrameIds.current.length > 0) {
+		if (allFrameIds.current.length > 0 && playViewBounds.current) {
 			const frameIndexToShow = allFrameIds.current[currentFrame];
 			if (frameIndexToShow !== undefined && frameIndexToShow < sortedFramesRef.current.length) {
 				const frameToShow = sortedFramesRef.current[frameIndexToShow];
 				if (frameToShow) {
 					const frameIdToShow = typeof frameToShow.frame_id === 'bigint' ? Number(frameToShow.frame_id) : frameToShow.frame_id;
 					
-					let minX = Infinity;
-					let maxX = -Infinity;
-					let sumX = 0;
-					let countX = 0;
 					const tempPositions: Array<{ x: number; y: number; nflId: number }> = [];
 					
 					for (const frame of sortedFramesRef.current) {
@@ -324,27 +357,12 @@ export default function PlayCanvas({
 								const playerX = typeof frame.x === 'number' ? frame.x : 0;
 								const playerY = typeof frame.y === 'number' ? frame.y : 0;
 								tempPositions.push({ x: playerX, y: playerY, nflId });
-								
-								if (playerX < minX) minX = playerX;
-								if (playerX > maxX) maxX = playerX;
-								sumX += playerX;
-								countX++;
 							}
 						}
 					}
 
-					const lineOfScrimmage = frameToShow.absolute_yardline_number 
-						? (typeof frameToShow.absolute_yardline_number === 'bigint' 
-							? Number(frameToShow.absolute_yardline_number) 
-							: frameToShow.absolute_yardline_number)
-						: minX;
-					
-					const avgX = countX > 0 ? sumX / countX : lineOfScrimmage;
-					const shouldFlip = avgX > lineOfScrimmage;
-						
-					const padding = 5;
-					const displayMinX = Math.min(minX, lineOfScrimmage - 10) - padding;
-					const displayMaxX = Math.max(maxX, lineOfScrimmage + 10) + padding;
+					// Use pre-calculated view bounds for the entire play
+					const { shouldFlip, displayMinX, displayMaxX } = playViewBounds.current;
 
 					const scaleX = canvas.width / FIELD_WIDTH;
 					const scaleY = canvas.height / (displayMaxX - displayMinX);
