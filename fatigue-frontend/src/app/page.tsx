@@ -137,6 +137,34 @@ export default function Home() {
 
 	const currentPlay = plays[currentPlayIndex];
 
+	const scoreboardData = useMemo(() => {
+		if (!currentPlay || gameData.length === 0) {
+			return null;
+		}
+		const currentPlayId = typeof currentPlay.play_id === 'bigint' ? Number(currentPlay.play_id) : currentPlay.play_id;
+		const firstRow = gameData.find((row) => {
+			const playId = typeof row.play_id === 'bigint' ? Number(row.play_id) : row.play_id;
+			return playId === currentPlayId;
+		});
+		if (!firstRow) return null;
+		
+		const homeTeam = firstRow.home_team as string | undefined;
+		const awayTeam = firstRow.away_team as string | undefined;
+		const totalHomeScore = typeof firstRow.total_home_score === 'number' ? firstRow.total_home_score : (typeof firstRow.total_home_score === 'bigint' ? Number(firstRow.total_home_score) : 0);
+		const totalAwayScore = typeof firstRow.total_away_score === 'number' ? firstRow.total_away_score : (typeof firstRow.total_away_score === 'bigint' ? Number(firstRow.total_away_score) : 0);
+		const qtr = typeof firstRow.qtr === 'number' ? firstRow.qtr : (typeof firstRow.qtr === 'bigint' ? Number(firstRow.qtr) : undefined);
+		const quarterSecondsRemaining = typeof firstRow.quarter_seconds_remaining === 'number' ? firstRow.quarter_seconds_remaining : (typeof firstRow.quarter_seconds_remaining === 'bigint' ? Number(firstRow.quarter_seconds_remaining) : undefined);
+		
+		return {
+			homeTeam: homeTeam || '',
+			awayTeam: awayTeam || '',
+			totalHomeScore,
+			totalAwayScore,
+			qtr,
+			quarterSecondsRemaining,
+		};
+	}, [currentPlay, gameData]);
+
 	const playerNameToNflId = useMemo(() => {
 		const map = new Map<string, number>();
 		for (const row of gameData) {
@@ -330,6 +358,34 @@ export default function Home() {
 									<h1 className="text-2xl font-bold">REDLINE</h1>
 									<p className="text-sm text-gray-600 ml-2">Athlete intelligence</p>
 								</div>
+								{scoreboardData && (
+									<div className="flex items-center justify-center gap-6 text-base">
+										<div className="flex items-center gap-2">
+											<span>{scoreboardData.awayTeam}</span>
+											<span className="font-semibold">{scoreboardData.totalAwayScore}</span>
+										</div>
+										<span className="text-gray-400">@</span>
+										<div className="flex items-center gap-2">
+											<span>{scoreboardData.homeTeam}</span>
+											<span className="font-semibold">{scoreboardData.totalHomeScore}</span>
+										</div>
+										{scoreboardData.qtr !== undefined && (
+											<>
+												<span className="text-gray-400">•</span>
+												<span>Q{scoreboardData.qtr}</span>
+											</>
+										)}
+										{scoreboardData.quarterSecondsRemaining !== undefined && (
+											<>
+												<span className="text-gray-400">•</span>
+												<span>
+													{Math.floor(scoreboardData.quarterSecondsRemaining / 60)}:
+													{String(scoreboardData.quarterSecondsRemaining % 60).padStart(2, '0')}
+												</span>
+											</>
+										)}
+									</div>
+								)}
 								<div className="flex items-center justify-center gap-4 h-24">
 									<button
 										onClick={handlePreviousPlay}
