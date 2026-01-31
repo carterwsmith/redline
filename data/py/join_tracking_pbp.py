@@ -17,7 +17,7 @@ def main():
     print(f"Loaded {len(tracking_df)} rows from tracking data")
     
     print("Loading play-by-play data...")
-    pbp_df = nfl.load_pbp()
+    pbp_df = nfl.load_pbp(seasons=2023)
     print(f"Loaded {len(pbp_df)} rows from play-by-play data")
     
     print("Casting game_id to string for join...")
@@ -34,7 +34,23 @@ def main():
         how="left"
     )
     
+    if "old_game_id" not in joined_df.columns:
+        print("old_game_id not found after join, adding it from pbp lookup...")
+        pbp_old_game_id_lookup = pbp_df.select(["old_game_id", "play_id"]).unique()
+        joined_df = joined_df.join(
+            pbp_old_game_id_lookup,
+            on="play_id",
+            how="left"
+        )
+        joined_df = joined_df.with_columns(
+            pl.coalesce([pl.col("old_game_id"), pl.col("game_id")]).alias("old_game_id")
+        )
+    else:
+        print("old_game_id preserved in join")
+    
+    matched_count = joined_df.select(pl.col("week").is_not_null().sum()).item()
     print(f"Joined data: {len(joined_df)} rows")
+    print(f"Matched rows with week: {matched_count}")
     
     output_path = output_dir / "tracking_with_pbp.parquet"
     print(f"Saving to {output_path}...")

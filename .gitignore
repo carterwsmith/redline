@@ -5,3 +5,4 @@ __pycache__/
 # Raw data
 data/injuries/
 data/tracking/
+data/distributions/

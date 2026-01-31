@@ -19,18 +19,22 @@ const args = process.argv.slice(2);
 const useRemote = args.includes('--remote');
 
 const files = [
+//   {
+//     local: join(dataRoot, 'tracking', 'joined', 'tracking_data.parquet'),
+//     remote: 'data/tracking/joined/tracking_data.parquet',
+//   },
+//   {
+//     local: join(dataRoot, 'tracking', 'joined', 'tracking_with_pbp.parquet'),
+//     remote: 'data/tracking/joined/tracking_with_pbp.parquet',
+//   },
+//   {
+//     local: join(dataRoot, 'injuries', 'joined', 'injuries.parquet'),
+//     remote: 'data/injuries/joined/injuries.parquet',
+//   },
   {
-    local: join(dataRoot, 'tracking', 'joined', 'tracking_data.parquet'),
-    remote: 'data/tracking/joined/tracking_data.parquet',
-  },
-  {
-    local: join(dataRoot, 'tracking', 'joined', 'tracking_with_pbp.parquet'),
-    remote: 'data/tracking/joined/tracking_with_pbp.parquet',
-  },
-  {
-    local: join(dataRoot, 'injuries', 'joined', 'injuries.parquet'),
-    remote: 'data/injuries/joined/injuries.parquet',
-  },
+    local: join(dataRoot, 'tracking', 'joined', 'games', 'game_2024010710.parquet'),
+    remote: 'game2',
+  }
 ];
 
 for (const file of files) {
