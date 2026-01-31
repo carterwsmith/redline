@@ -108,6 +108,13 @@ export interface InjuryRow {
   date_modified: string;
 }
 
+export interface PlayerRow {
+  gsis_id?: string;
+  nfl_id?: number;
+  headshot?: string;
+  [key: string]: unknown;
+}
+
 export interface ParquetMetadata {
   num_rows: bigint;
   schema: unknown;
@@ -172,6 +179,25 @@ export async function loadInjuries(
     rowEnd: options?.rowEnd,
   });
   return data as InjuryRow[];
+}
+
+export async function loadPlayers(
+  url: string,
+  options?: {
+    columns?: string[];
+    rowStart?: number;
+    rowEnd?: number;
+  }
+): Promise<PlayerRow[]> {
+  const file = await loadParquetFile(url);
+  const data = await parquetReadObjects({
+    file,
+    compressors,
+    columns: options?.columns,
+    rowStart: options?.rowStart,
+    rowEnd: options?.rowEnd,
+  });
+  return data as PlayerRow[];
 }
 
 export async function getParquetMetadata(url: string): Promise<ParquetMetadata> {

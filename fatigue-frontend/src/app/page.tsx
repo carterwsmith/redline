@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { loadTrackingWithPbp, type TrackingWithPbpRow, type InjuryRow } from '@/lib/parquet';
+import { loadTrackingWithPbp, loadPlayers, type TrackingWithPbpRow, type InjuryRow, type PlayerRow } from '@/lib/parquet';
 import { getUniquePlayerNames, sortPlaysChronologically, getPlaysByPlayerWithPbp } from '@/lib/data-utils';
 import { calculateOverallRiskScore } from '@/lib/metrics';
 import { getRiskScorePercentile } from '@/lib/risk-percentiles-client';
 
 const GAME_FILE = '/game_2024010710.parquet';
+const PLAYERS_FILE = '/players.parquet';
 const ONLY_SHOW_PLAYS_WITH_TRACKING = true;
 
 interface PlayInfo {
@@ -44,12 +45,20 @@ export default function Home() {
 	const [gameData, setGameData] = useState<TrackingWithPbpRow[]>([]);
 	const [playerRiskScores, setPlayerRiskScores] = useState<Map<string, number>>(new Map());
 	const [playerPercentiles, setPlayerPercentiles] = useState<Map<string, number>>(new Map());
+	const [nflIdToHeadshot, setNflIdToHeadshot] = useState<Map<number, string>>(new Map());
 
 	useEffect(() => {
 		async function loadGameData() {
 			try {
 				setLoading(true);
-				const loadedGameData = await loadTrackingWithPbp(GAME_FILE);
+				const [loadedGameData, playersData] = await Promise.all([
+					loadTrackingWithPbp(GAME_FILE),
+					loadPlayers(PLAYERS_FILE).catch((err) => {
+						console.error('Error loading players:', err);
+						return [] as PlayerRow[];
+					}),
+				]);
+				
 				const playsWithTracking = loadedGameData.filter((row) => row.player_name != null && row.player_name !== '');
 				const uniqueNames = getUniquePlayerNames(playsWithTracking).sort();
 				
@@ -62,9 +71,40 @@ export default function Home() {
 				
 				const uniquePlays = getUniquePlays(loadedGameData, playsWithTrackingIds);
 				
+				const headshotMap = new Map<number, string>();
+				
+				for (const player of playersData) {
+					if (player.nfl_id == null) continue;
+					
+					let nflId: number | null = null;
+					if (typeof player.nfl_id === 'string') {
+						const parsed = parseInt(player.nfl_id, 10);
+						if (!isNaN(parsed)) {
+							nflId = parsed;
+						}
+					} else if (typeof player.nfl_id === 'bigint') {
+						nflId = Number(player.nfl_id);
+					} else if (typeof player.nfl_id === 'number') {
+						nflId = player.nfl_id;
+					}
+					
+					if (nflId == null || isNaN(nflId)) continue;
+					
+					const headshot = player.headshot;
+					if (headshot && typeof headshot === 'string' && headshot.trim() !== '') {
+						headshotMap.set(nflId, headshot);
+					}
+				}
+				
+				console.log(`Loaded ${playersData.length} players, ${headshotMap.size} with nfl_id and headshots`);
+				if (headshotMap.size > 0) {
+					console.log(`Sample headshot map entries:`, Array.from(headshotMap.entries()).slice(0, 5));
+				}
+				
 				setGameData(loadedGameData);
 				setPlayerNames(uniqueNames);
 				setPlays(uniquePlays);
+				setNflIdToHeadshot(headshotMap);
 			} catch (err) {
 				const errorMessage = err instanceof Error ? err.message : String(err);
 				console.error('Error loading game data:', err);
@@ -91,7 +131,8 @@ export default function Home() {
 		const map = new Map<string, number>();
 		for (const row of gameData) {
 			if (row.player_name && !map.has(row.player_name)) {
-				map.set(row.player_name, row.nfl_id);
+				const nflId = typeof row.nfl_id === 'bigint' ? Number(row.nfl_id) : row.nfl_id;
+				map.set(row.player_name, nflId);
 			}
 		}
 		return map;
@@ -143,7 +184,10 @@ export default function Home() {
 			const allPlayerPlays = getPlaysByPlayerWithPbp(gameData, nflId);
 			const sortedAllPlayerPlays = sortPlaysChronologically(allPlayerPlays);
 
-			const currentPlayFrames = currentPlayRows.filter((row) => row.nfl_id === nflId);
+			const currentPlayFrames = currentPlayRows.filter((row) => {
+				const rowNflId = typeof row.nfl_id === 'bigint' ? Number(row.nfl_id) : row.nfl_id;
+				return rowNflId === nflId;
+			});
 
 			if (currentPlayFrames.length === 0) continue;
 
@@ -155,7 +199,8 @@ export default function Home() {
 
 			const playerScores = riskScores.get(nflId);
 			if (playerScores) {
-				const score = playerScores.get(currentPlayId);
+				const normalizedPlayId = typeof currentPlayId === 'bigint' ? Number(currentPlayId) : currentPlayId;
+				const score = playerScores.get(normalizedPlayId);
 				if (score !== undefined) {
 					newRiskScores.set(playerName, score);
 				}
@@ -224,11 +269,24 @@ export default function Home() {
 								{playerNames.map((name) => {
 									const riskScore = playerRiskScores.get(name);
 									const percentile = playerPercentiles.get(name);
+									const nflId = playerNameToNflId.get(name);
+									const headshotUrl = nflId !== undefined ? nflIdToHeadshot.get(nflId) : undefined;
 									return (
-										<div key={name} className="flex items-center gap-2">
+										<div key={name} className="flex items-center gap-3">
+											{headshotUrl ? (
+												<img
+													src={headshotUrl}
+													alt={name}
+													className="w-10 h-10 rounded-full object-cover border border-gray-300"
+												/>
+											) : (
+												<div className="w-10 h-10 rounded-full bg-gray-200 border border-gray-300 flex items-center justify-center text-xs text-gray-500">
+													{name.charAt(0)}
+												</div>
+											)}
 											<span>{name}</span>
 											{riskScore !== undefined && (
-												<span className="text-sm text-gray-600">
+												<span className="text-sm text-white">
 													({riskScore.toFixed(1)}
 													{percentile !== undefined && `, ${percentile}th percentile`})
 												</span>

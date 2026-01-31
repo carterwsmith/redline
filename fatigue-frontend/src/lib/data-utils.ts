@@ -17,7 +17,10 @@ export function getPlaysByPlayerWithPbp(
   plays: TrackingWithPbpRow[],
   nflId: number
 ): TrackingWithPbpRow[] {
-  return plays.filter((play) => play.nfl_id === nflId);
+  return plays.filter((play) => {
+    const playNflId = typeof play.nfl_id === 'bigint' ? Number(play.nfl_id) : play.nfl_id;
+    return playNflId === nflId;
+  });
 }
 
 /**

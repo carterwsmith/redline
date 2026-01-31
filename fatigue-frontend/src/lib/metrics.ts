@@ -278,10 +278,11 @@ export function calculateOverallRiskScore(
   const playsByPlayer = new Map<number, TrackingWithPbpRow[]>();
 
   for (const play of sortedPlays) {
-    if (!playsByPlayer.has(play.nfl_id)) {
-      playsByPlayer.set(play.nfl_id, []);
+    const nflId = typeof play.nfl_id === 'bigint' ? Number(play.nfl_id) : play.nfl_id;
+    if (!playsByPlayer.has(nflId)) {
+      playsByPlayer.set(nflId, []);
     }
-    playsByPlayer.get(play.nfl_id)!.push(play);
+    playsByPlayer.get(nflId)!.push(play);
   }
 
   for (const [nflId, playerPlays] of playsByPlayer.entries()) {
