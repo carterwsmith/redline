@@ -1,0 +1,48 @@
+"""Join tracking data with NFL play-by-play data and save to parquet format."""
+
+import polars as pl
+import nflreadpy as nfl
+from pathlib import Path
+
+
+def main():
+    base_dir = Path(__file__).parent.parent
+    tracking_path = base_dir / "tracking" / "joined" / "tracking_data.parquet"
+    output_dir = base_dir / "tracking" / "joined"
+    
+    output_dir.mkdir(parents=True, exist_ok=True)
+    
+    print("Loading tracking data...")
+    tracking_df = pl.read_parquet(tracking_path)
+    print(f"Loaded {len(tracking_df)} rows from tracking data")
+    
+    print("Loading play-by-play data...")
+    pbp_df = nfl.load_pbp()
+    print(f"Loaded {len(pbp_df)} rows from play-by-play data")
+    
+    print("Casting game_id to string for join...")
+    tracking_df = tracking_df.with_columns(pl.col("game_id").cast(pl.Utf8))
+    
+    print("Casting play_id to integer for join...")
+    pbp_df = pbp_df.with_columns(pl.col("play_id").cast(pl.Int64))
+    
+    print("Joining tracking data with play-by-play...")
+    joined_df = tracking_df.join(
+        pbp_df,
+        left_on=["game_id", "play_id"],
+        right_on=["old_game_id", "play_id"],
+        how="left"
+    )
+    
+    print(f"Joined data: {len(joined_df)} rows")
+    
+    output_path = output_dir / "tracking_with_pbp.parquet"
+    print(f"Saving to {output_path}...")
+    joined_df.write_parquet(output_path, compression="zstd")
+    
+    print(f"Done! Output file: {output_path}")
+    print(f"File size: {output_path.stat().st_size / (1024**2):.2f} MB")
+
+
+if __name__ == "__main__":
+    main()
