@@ -11,6 +11,7 @@ import PlayerModal from '@/components/PlayerModal';
 import PlayCanvas from '@/components/PlayCanvas';
 import ExplainerModal from '@/components/ExplainerModal';
 import ChatbotModal from '@/components/ChatbotModal';
+import { Spinner } from '@/components/ui/spinner';
 
 const GAME_FILE = '/game_2024010710.parquet';
 const PLAYERS_FILE = '/players.parquet';
@@ -350,36 +351,40 @@ export default function Home() {
 	return (
 		<div className="font-sans min-h-screen p-8 pb-20 sm:p-20">
 			<main className="flex flex-col gap-8">
-				{/* <h1 className="text-2xl font-bold">Game View</h1> */}
+				<div className="flex items-center justify-between mb-2 -mt-8">
+					<div className="flex items-center gap-2">
+						<Activity className="h-6 w-6" />
+						<h1 className="text-2xl font-bold">REDLINE</h1>
+						<p className="text-sm text-gray-600 ml-2">Athlete intelligence</p>
+					</div>
+					<div className="flex items-center gap-2">
+						<button
+							onClick={() => setChatbotOpen(true)}
+							className="flex items-center justify-center gap-2 px-3 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
+							aria-label="Open chatbot"
+						>
+							<MessageSquare className="h-5 w-5 text-white" />
+							<span className="text-sm text-white">Game chat</span>
+						</button>
+						<button
+							onClick={() => setExplainerOpen(true)}
+							className="flex items-center justify-center w-8 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
+							aria-label="Open explainer"
+						>
+							<HelpCircle className="h-5 w-5 text-white" />
+						</button>
+					</div>
+				</div>
 				{error && <div className="text-red-600">Error: {error}</div>}
-				{loading && <div>Loading player data...</div>}
-					{!loading && !error && (
+				{loading && (
+					<div className="flex items-center justify-center min-h-[60vh]">
+						<Spinner className="h-8 w-8" />
+					</div>
+				)}
+				{!loading && !error && (
 					<>
 						{plays.length > 0 && (
 							<div className="flex flex-col gap-4">
-								<div className="flex items-center justify-between mb-2 -mt-8">
-									<div className="flex items-center gap-2">
-										<Activity className="h-6 w-6" />
-										<h1 className="text-2xl font-bold">REDLINE</h1>
-										<p className="text-sm text-gray-600 ml-2">Athlete intelligence</p>
-									</div>
-									<div className="flex items-center gap-2">
-										<button
-											onClick={() => setChatbotOpen(true)}
-											className="flex items-center justify-center w-8 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
-											aria-label="Open chatbot"
-										>
-											<MessageSquare className="h-5 w-5 text-white" />
-										</button>
-										<button
-											onClick={() => setExplainerOpen(true)}
-											className="flex items-center justify-center w-8 h-8 bg-black hover:bg-gray-800 transition-colors cursor-pointer"
-											aria-label="Open explainer"
-										>
-											<HelpCircle className="h-5 w-5 text-white" />
-										</button>
-									</div>
-								</div>
 								{scoreboardData && (
 									<div className="flex items-center justify-center gap-6 text-base">
 										<div className="flex items-center gap-2">
